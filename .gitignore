@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build & Installer Outputs
+dist/
+release/
+*.tsbuildinfo
+
+# Logs & Test Temp
+*.log
+npm-debug.log*
+test-tmp/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
