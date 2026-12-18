@@ -11,15 +11,17 @@ import {
   RefreshCw,
   Search,
   Smartphone,
+  Sparkles,
   Square,
   Tv,
   Unlock,
   X
 } from 'lucide-react';
-import { Playlist, UserProfile } from '../types/iptv';
+import { NavTab, Playlist, UserProfile } from '../types/iptv';
 
 interface TitleBarProps {
   activePlaylist: Playlist | null;
+  activeTab: NavTab;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   globalSearchMode?: boolean;
@@ -42,6 +44,7 @@ interface TitleBarProps {
 
 export const TitleBar: React.FC<TitleBarProps> = ({
   activePlaylist,
+  activeTab,
   searchQuery,
   onSearchChange,
   globalSearchMode = false,
@@ -63,6 +66,20 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 }) => {
   const [isMaximized, setIsMaximized] = useState(false);
   const [showProfilesMenu, setShowProfilesMenu] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const handleAutoUpdate = async () => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    try {
+      const res = await window.iptvAPI.applyUpdate();
+      alert(res?.message || 'Anubis Player updated and refreshed successfully!');
+    } catch (err: any) {
+      alert(`Auto-update: ${err?.message || err}`);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   const currentProfile =
     profiles.find((p) => p.id === activeProfileId) ||
@@ -81,7 +98,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <div className="brand-icon">
             <Tv size={16} strokeWidth={2.5} />
           </div>
-          <span>StreamVault IPTV</span>
+          <span>Anubis Player</span>
         </div>
 
         {activePlaylist && (
@@ -159,9 +176,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
                 type="text"
                 placeholder={
                   globalSearchMode
-                    ? 'Search Live TV, Movies & Series (Arabic / English)...'
-                    : 'Search channels, movies, series...'
+                    ? 'Search the whole library…'
+                    : activeTab === 'series' ? 'Search series…'
+                    : activeTab === 'vod' ? 'Search movies…'
+                    : activeTab === 'live' ? 'Search channels…' : 'Search the library…'
                 }
+                aria-label="Search media"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
               />
@@ -215,6 +235,17 @@ export const TitleBar: React.FC<TitleBarProps> = ({
               disabled={isRefreshing}
             >
               <RefreshCw size={15} className={isRefreshing ? 'spin' : ''} />
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={handleAutoUpdate}
+              title={isUpdating ? 'Applying Auto Update...' : 'Auto Update / تحديث البرنامج'}
+              disabled={isUpdating}
+              style={{ color: '#38bdf8' }}
+            >
+              <Sparkles size={15} className={isUpdating ? 'spin' : ''} />
             </button>
 
             <button

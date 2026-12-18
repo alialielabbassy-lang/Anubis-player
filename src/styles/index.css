@@ -1007,11 +1007,6 @@ input, textarea {
   z-index: 120;
   display: flex;
   flex-direction: column;
-  -webkit-app-region: no-drag;
-}
-
-.player-overlay * {
-  -webkit-app-region: no-drag;
 }
 
 .player-stage {
@@ -1022,12 +1017,14 @@ input, textarea {
   justify-content: center;
   overflow: hidden;
   background: #000;
+  -webkit-app-region: no-drag;
 }
 
 .player-video {
   width: 100%;
   height: 100%;
   background: #000;
+  -webkit-app-region: no-drag;
 }
 
 .player-topbar {
@@ -1035,14 +1032,37 @@ input, textarea {
   top: 0;
   left: 0;
   right: 0;
-  padding: 16px 22px;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent);
+  padding: 14px 20px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.5) 75%, transparent 100%);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   transition: opacity 0.2s;
   z-index: 5;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.player-topbar button,
+.player-topbar input,
+.player-topbar select,
+.player-topbar a,
+.player-topbar .btn,
+.player-topbar .engine-group,
+.player-topbar .quality-menu-wrap,
+.player-win-controls,
+.player-win-controls * {
+  -webkit-app-region: no-drag;
+}
+
+.player-win-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .player-controls {
@@ -1057,6 +1077,11 @@ input, textarea {
   gap: 10px;
   transition: opacity 0.2s;
   z-index: 5;
+  -webkit-app-region: no-drag;
+}
+
+.player-controls * {
+  -webkit-app-region: no-drag;
 }
 
 .player-hidden-ui .player-topbar,
@@ -2019,4 +2044,50 @@ input, textarea {
   background: rgba(129, 140, 248, 0.32);
   border-color: #818cf8;
   color: #fff;
+}
+
+
+.library-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--bg-app, #0e131f);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.library-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .035);
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.library-tabs button:hover, .library-tabs button:focus-visible {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.library-tabs button[aria-current="page"] {
+  background: rgba(34, 211, 238, .13);
+  color: var(--accent);
+  border-color: rgba(34, 211, 238, .36);
+}
+
+.library-tabs small {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 950px) {
+  .library-tabs small { display: none; }
 }

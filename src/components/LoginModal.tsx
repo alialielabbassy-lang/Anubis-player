@@ -23,7 +23,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onSelectExisting,
   onDeleteExisting
 }) => {
-  const [mode, setMode] = useState<'xtream' | 'm3u'>(editingPlaylist?.type || 'xtream');
+  const [mode, setMode] = useState<'xtream' | 'm3u' | 'key' | 'syncJson'>(editingPlaylist?.type || 'xtream');
   const [playlistName, setPlaylistName] = useState(editingPlaylist?.name || '');
   const [serverUrl, setServerUrl] = useState(editingPlaylist?.serverUrl || '');
   const [username, setUsername] = useState(editingPlaylist?.username || '');
@@ -32,6 +32,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   const [m3uUrl, setM3uUrl] = useState(editingPlaylist?.m3uUrl || '');
   const [localFilePath, setLocalFilePath] = useState(editingPlaylist?.localFilePath || '');
+  const [activationKey, setActivationKey] = useState('');
+  const [syncJson, setSyncJson] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -51,7 +53,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           password,
           createdAt: editingPlaylist?.createdAt
         });
-      } else {
+      } else if (mode === 'm3u') {
         nextState = await window.iptvAPI.addM3uPlaylist({
           id: editingPlaylist?.id,
           name: playlistName,
@@ -59,6 +61,31 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           localFilePath,
           createdAt: editingPlaylist?.createdAt
         });
+      } else if (mode === 'key') {
+        nextState = await window.iptvAPI.activateKey({
+          id: editingPlaylist?.id,
+          name: playlistName,
+          serverUrl,
+          activationKey,
+          desiredUsername: username,
+          createdAt: editingPlaylist?.createdAt
+        });
+      } else {
+        const parsed = JSON.parse(syncJson.trim());
+        const cfgType = String(parsed.type || 'xtream').toLowerCase();
+        if (cfgType === 'm3u') {
+          nextState = await window.iptvAPI.addM3uPlaylist({
+            name: String(parsed.name || playlistName || 'Synced M3U'),
+            m3uUrl: String(parsed.m3uUrl || '')
+          });
+        } else {
+          nextState = await window.iptvAPI.loginXtream({
+            name: String(parsed.name || playlistName || 'Anubis Player Server'),
+            serverUrl: String(parsed.serverUrl || ''),
+            username: String(parsed.username || ''),
+            password: String(parsed.password || '')
+          });
+        }
       }
       onSuccess(nextState);
     } catch (err) {
@@ -115,24 +142,87 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           >
             M3U URL / File
           </button>
+          <button
+            type="button"
+            className={`tab-pill ${mode === 'key' ? 'active' : ''}`}
+            onClick={() => { setMode('key'); setError(''); }}
+          >
+            Server Key
+          </button>
+          <button
+            type="button"
+            className={`tab-pill ${mode === 'syncJson' ? 'active' : ''}`}
+            onClick={() => { setMode('syncJson'); setError(''); }}
+          >
+            Sync JSON
+          </button>
         </div>
 
         {error && <div className="error-banner">{error}</div>}
 
         <form onSubmit={handleSubmit}>
-          <div className="field">
-            <label htmlFor="playlist-name">Playlist Name</label>
-            <input
-              id="playlist-name"
-              type="text"
-              placeholder="e.g. Home IPTV"
-              value={playlistName}
-              onChange={(e) => setPlaylistName(e.target.value)}
-              required
-            />
-          </div>
+          {mode !== 'syncJson' && (
+            <div className="field">
+              <label htmlFor="playlist-name">Playlist Name{mode === 'key' ? ' (optional)' : ''}</label>
+              <input
+                id="playlist-name"
+                type="text"
+                placeholder={mode === 'key' ? 'Auto-fill from server name' : 'e.g. Home IPTV'}
+                value={playlistName}
+                onChange={(e) => setPlaylistName(e.target.value)}
+                required={mode !== 'key'}
+              />
+            </div>
+          )}
 
-          {mode === 'xtream' ? (
+          {mode === 'key' ? (
+            <>
+              <div className="field">
+                <label htmlFor="key-server-url">Anubis Player Server URL</label>
+                <input
+                  id="key-server-url"
+                  type="text"
+                  placeholder="http://localhost:8090 or http://192.168.1.50:8090"
+                  value={serverUrl}
+                  onChange={(e) => setServerUrl(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="activation-key">Activation Key</label>
+                <input
+                  id="activation-key"
+                  type="text"
+                  placeholder="SV-XXXX-XXXX-XXXX"
+                  value={activationKey}
+                  onChange={(e) => setActivationKey(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="key-username">Preferred Username (optional)</label>
+                <input
+                  id="key-username"
+                  type="text"
+                  placeholder="Leave blank to auto-generate"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </div>
+            </>
+          ) : mode === 'syncJson' ? (
+            <div className="field">
+              <label htmlFor="sync-json">Paste Sync / QR Config JSON</label>
+              <textarea
+                id="sync-json"
+                rows={4}
+                placeholder='{"type":"xtream","name":"Anubis Player","serverUrl":"http://...","username":"...","password":"..."}'
+                value={syncJson}
+                onChange={(e) => setSyncJson(e.target.value)}
+                required
+              />
+            </div>
+          ) : mode === 'xtream' ? (
             <>
               <div className="field">
                 <label htmlFor="server-url">Server URL</label>

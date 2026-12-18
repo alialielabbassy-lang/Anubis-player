@@ -33,8 +33,11 @@ import {
   VodItem,
   buildClientStreamUrl,
   formatDuration,
+  getHistoryResumeTime,
   isAdultCategoryName,
   normalizeSearchText,
+  normalizeSeriesDetails,
+  normalizeSeriesSearch,
   normalizeTitleMatchKey,
   parseDurationSeconds
 } from './types/iptv';
@@ -122,8 +125,8 @@ export function App() {
   const [initialSeries, setInitialSeries] = useState<SeriesItem | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const activePlaylistIdRef = useRef<string | null>(null);
-  const playbackKeyRef = useRef<string | null>(null);
-  playbackKeyRef.current = playbackTarget?.key || null;
+  const [initialEpisodeId, setInitialEpisodeId] = useState<string>();
+  const [historyPreview, setHistoryPreview] = useState<HistoryEntry | null>(null);
 
   const notify = useCallback((message: string, type: 'info' | 'success' | 'error' = 'info') => {
     const id = Date.now() + Math.random();
@@ -258,6 +261,17 @@ export function App() {
     }
     loadActivePlaylistData(activePlaylist.id, false);
   }, [activePlaylist?.id, loadActivePlaylistData]);
+
+  useEffect(() => {
+    if (!activePlaylist) return;
+    const unsub = window.iptvAPI.onCatalogRefreshed?.(({ playlistId, catalog: freshCatalog }) => {
+      if (activePlaylist.id === playlistId && freshCatalog) {
+        setCatalog(freshCatalog);
+        notify('Catalog automatically refreshed with newest releases', 'info');
+      }
+    });
+    return () => unsub?.();
+  }, [activePlaylist?.id, notify]);
 
   const favLiveIds = useMemo(() => new Set(favorites.live.map((i) => String(i.stream_id))), [favorites.live]);
   const favVodIds = useMemo(() => new Set(favorites.vod.map((i) => String(i.stream_id))), [favorites.vod]);
@@ -458,13 +472,14 @@ export function App() {
       series: SeriesItem,
       seasonKey: string,
       ep: SeriesEpisode,
-      orderedQueue?: Array<{ seasonKey: string; ep: SeriesEpisode }>
+      orderedQueue?: Array<{ seasonKey: string; ep: SeriesEpisode }>,
+      offlineTask?: DownloadTask,
+      startAtSec = 0
     ) => {
       if (!activePlaylist) return;
       const ext = ep.container_extension || 'mp4';
       const url = buildClientStreamUrl(activePlaylist, 'series', ep);
       const key = `series:${ep.id}`;
-      const prev = history.find((h) => h.key === key);
       const epLabel = `S${String(seasonKey).padStart(2, '0')}E${String(ep.episode_num).padStart(2, '0')}`;
 
       let nextEpisodeTitle: string | undefined;
@@ -484,11 +499,12 @@ export function App() {
         title: `${series.name} — ${epLabel}`,
         subtitle: ep.title || `Season ${seasonKey}`,
         mediaType: 'series',
-        streamUrl: url,
+        streamUrl: offlineTask?.filePath || url,
+        isLocalFile: Boolean(offlineTask),
         poster: ep.info?.movie_image || series.cover,
         extension: ext,
         durationSec: parseDurationSeconds(ep.info?.duration_secs, ep.info?.duration),
-        startAtSec: prev?.progressSec && prev.progressSec > 10 && !prev.watched ? prev.progressSec : 0,
+        startAtSec,
         rawItem: { series, seasonKey, ep },
         nextEpisodeTitle,
         onPlayNextEpisode
@@ -497,6 +513,7 @@ export function App() {
       recordPlaybackHistory({
         key,
         mediaType: 'series',
+        watched: true,
         title: target.title,
         subtitle: target.subtitle,
         poster: target.poster,
@@ -507,57 +524,40 @@ export function App() {
         progressSec: target.startAtSec
       });
     },
-    [activePlaylist, history, recordPlaybackHistory]
+    [activePlaylist, recordPlaybackHistory]
   );
 
-  const handleResumeHistoryEntry = useCallback(
-    (entry: HistoryEntry) => {
-      const targetKey = entry.key;
-      setPlaybackTarget({
-        key: entry.key,
-        title: entry.title,
-        subtitle: entry.subtitle,
-        mediaType: entry.mediaType,
-        streamUrl: entry.streamUrl,
-        poster: entry.poster,
-        extension: entry.extension,
-        startAtSec: entry.progressSec || 0,
-        durationSec: entry.durationSec,
-        rawItem: entry.rawItem
-      });
+  const playHistoryEntry = (entry: HistoryEntry, startAtSec: number) => {
+    setHistoryPreview(null);
+    if (entry.mediaType === 'series') {
+      recordPlaybackHistory({ ...entry, watched: true, progressSec: startAtSec });
+    }
+    setPlaybackTarget({
+      key: entry.key,
+      title: entry.title,
+      subtitle: entry.subtitle,
+      mediaType: entry.mediaType,
+      streamUrl: entry.streamUrl,
+      poster: entry.poster,
+      extension: entry.extension,
+      startAtSec,
+      durationSec: entry.durationSec,
+      rawItem: entry.rawItem
+    });
+  };
 
-      const raw = entry.rawItem as { series?: SeriesItem; ep?: SeriesEpisode } | undefined;
-      if (entry.mediaType === 'series' && raw?.series?.series_id && raw?.ep?.id && activePlaylist?.type === 'xtream') {
-        window.iptvAPI
-          .getSeriesInfo(activePlaylist.id, raw.series.series_id)
-          .then((info) => {
-            if (!info?.episodes || playbackKeyRef.current !== targetKey) return;
-            const queue: Array<{ seasonKey: string; ep: SeriesEpisode }> = [];
-            const keys = Object.keys(info.episodes).sort((a, b) => Number(a) - Number(b));
-            for (const sk of keys) {
-              for (const item of info.episodes[sk] || []) {
-                queue.push({ seasonKey: sk, ep: item });
-              }
-            }
-            const curIdx = queue.findIndex((item) => String(item.ep.id) === String(raw.ep!.id));
-            if (curIdx >= 0 && curIdx + 1 < queue.length) {
-              const nextItem = queue[curIdx + 1];
-              const nextLabel = `S${String(nextItem.seasonKey).padStart(2, '0')}E${String(nextItem.ep.episode_num).padStart(2, '0')}`;
-              setPlaybackTarget((prev) => {
-                if (!prev || prev.key !== targetKey) return prev;
-                return {
-                  ...prev,
-                  nextEpisodeTitle: `${nextLabel} ${nextItem.ep.title || ''}`.trim(),
-                  onPlayNextEpisode: () => handlePlayEpisode(raw.series!, nextItem.seasonKey, nextItem.ep, queue)
-                };
-              });
-            }
-          })
-          .catch(() => {});
-      }
-    },
-    [activePlaylist, handlePlayEpisode]
-  );
+  const handleResumeHistoryEntry = (entry: HistoryEntry) => {
+    const raw = entry.rawItem as { series?: SeriesItem; ep?: SeriesEpisode } | undefined;
+    if (entry.mediaType === 'series' && activePlaylist?.type === 'xtream' && raw?.series?.series_id) {
+      setInitialEpisodeId(String(raw.ep?.id ?? entry.key.split(':')[1] ?? ''));
+      setInitialSeries(raw.series);
+      setActiveTab('series');
+    } else if (entry.mediaType === 'live') {
+      playHistoryEntry(entry, 0);
+    } else {
+      setHistoryPreview(entry);
+    }
+  };
 
   const handleDownloadEpisode = useCallback(
     async (series: SeriesItem, seasonKey: string, ep: SeriesEpisode) => {
@@ -746,6 +746,7 @@ export function App() {
       window.iptvAPI
         .recordHistory(activePlaylist.id, {
           ...existing,
+          watched: undefined,
           progressSec,
           durationSec
         })
@@ -815,7 +816,7 @@ export function App() {
       } else if (cmd.mediaType === 'series') {
         const series = cmd.item as SeriesItem;
         try {
-          const info = await window.iptvAPI.getSeriesInfo(activePlaylist.id, series.series_id);
+          const info = normalizeSeriesDetails(await window.iptvAPI.getSeriesInfo(activePlaylist.id, series.series_id));
           const keys = Object.keys(info?.episodes || {}).sort((a, b) => Number(a) - Number(b));
           const queue: Array<{ seasonKey: string; ep: SeriesEpisode }> = [];
           for (const sk of keys) {
@@ -964,13 +965,14 @@ export function App() {
       })
       .slice(0, 40);
 
+    const seriesQuery = normalizeSeriesSearch(searchQuery);
     const series = catalog.seriesList
       .filter((s) => {
         if (!effectiveParentalUnlocked) {
           if (restrictedSeriesCats.has(String(s.category_id || ''))) return false;
           if (autoHideAdult && isAdultCategoryName(s.name)) return false;
         }
-        return normalizeSearchText(s.name).includes(q);
+        return normalizeSeriesSearch(s.name).includes(seriesQuery);
       })
       .slice(0, 40);
 
@@ -997,6 +999,7 @@ export function App() {
   return (
     <div className="app-shell">
       <TitleBar
+        activeTab={activeTab}
         activePlaylist={activePlaylist}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -1060,9 +1063,6 @@ export function App() {
               setActiveTab(tab);
             }}
             counts={{
-              live: catalog.liveStreams.length,
-              vod: catalog.vodStreams.length,
-              series: catalog.seriesList.length,
               activeDownloads: activeDownloadsCount,
               favorites: favorites.live.length + favorites.vod.length + favorites.series.length,
               history: history.length
@@ -1070,6 +1070,24 @@ export function App() {
           />
 
           <main className="main-content">
+            <nav className="library-tabs" aria-label="Main library">
+              {([
+                ['series', 'Series', Clapperboard, catalog.seriesList.length],
+                ['vod', 'Movies', Film, catalog.vodStreams.length],
+                ['live', 'Live TV', Tv, catalog.liveStreams.length]
+              ] as const).map(([tab, label, Icon, count]) => (
+                <button key={tab} type="button" aria-current={activeTab === tab && !globalSearchMode ? 'page' : undefined}
+                  onClick={() => {
+                    if (activeTab !== tab || globalSearchMode) setSearchQuery('');
+                    setGlobalSearchMode(false);
+                    setActiveTab(tab);
+                  }}>
+                  <Icon size={19} aria-hidden />
+                  <span>{label}</span>
+                  <small>{count.toLocaleString()}</small>
+                </button>
+              ))}
+            </nav>
             {catalogLoading && catalog.liveStreams.length === 0 && catalog.vodStreams.length === 0 ? (
               <div className="empty-state" style={{ flex: 1 }}>
                 <Loader2 size={36} className="spin" color="var(--accent)" />
@@ -1282,10 +1300,11 @@ export function App() {
                                 handleResumeHistoryEntry(entry);
                               }
                             }}
-                            title={`Resume ${entry.title}`}
+                            title={`Open ${entry.title}`}
                           >
                             <div
                               style={{
+                                position: 'relative',
                                 width: 40,
                                 height: 40,
                                 borderRadius: 8,
@@ -1297,15 +1316,15 @@ export function App() {
                                 flexShrink: 0
                               }}
                             >
-                              {entry.poster ? (
+                              <Play size={15} color="var(--accent)" />
+                              {entry.poster && (
                                 <img
                                   src={entry.poster}
                                   alt=""
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
                                   loading="lazy"
+                                  onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }}
                                 />
-                              ) : (
-                                <Play size={15} color="var(--accent)" />
                               )}
                             </div>
                             <div style={{ minWidth: 0, flex: 1 }}>
@@ -1436,14 +1455,17 @@ export function App() {
                     autoHideAdultCategories={autoHideAdult}
                     hasTmdbKey={Boolean(settings.tmdbApiKey)}
                     initialSeries={initialSeries}
-                    onConsumeInitialSeries={() => setInitialSeries(null)}
+                    initialEpisodeId={initialEpisodeId}
+                    onConsumeInitialSeries={() => {
+                      setInitialSeries(null);
+                      setInitialEpisodeId(undefined);
+                    }}
                     onToggleHideCategory={(cid, cname) => handleToggleHideCategory('series', cid, cname)}
                     onPlayEpisode={handlePlayEpisode}
                     onDownloadEpisode={handleDownloadEpisode}
                     onDownloadSeason={handleDownloadSeason}
                     onToggleFavorite={(s) => handleToggleFavorite('series', s)}
                     onToggleEpisodeWatched={handleToggleWatchedEpisode}
-                    onPlayOffline={handlePlayLocalFile}
                   />
                 )}
 
@@ -1475,7 +1497,10 @@ export function App() {
                     onPlayChannel={(ch) => handlePlayChannel(ch)}
                     onPlayMovie={(m) => handlePlayMovie(m)}
                     onDownloadMovie={(m) => handleDownloadMovie(m)}
-                    onOpenSeriesTab={() => setActiveTab('series')}
+                    onOpenSeries={(series) => {
+                      setInitialSeries(series);
+                      setActiveTab('series');
+                    }}
                     onRemoveFavorite={handleToggleFavorite}
                     onReorderFavorites={handleReorderFavorites}
                     onOpenSyncModal={() => setShowSyncModal(true)}
@@ -1560,6 +1585,28 @@ export function App() {
         </div>
       )}
 
+      {historyPreview && (
+        <div className="modal-backdrop" onClick={() => setHistoryPreview(null)}>
+          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="history-preview-title" style={{ maxWidth: 480 }} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => {
+            if (event.key === 'Escape') setHistoryPreview(null);
+          }}>
+            <div style={{ padding: 20 }}>
+              <h2 id="history-preview-title">{historyPreview.title}</h2>
+              {historyPreview.subtitle && <p>{historyPreview.subtitle}</p>}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+                {getHistoryResumeTime(historyPreview) > 0 && (
+                  <button className="btn btn-primary" onClick={() => playHistoryEntry(historyPreview, getHistoryResumeTime(historyPreview))}>
+                    Resume at {formatDuration(getHistoryResumeTime(historyPreview))}
+                  </button>
+                )}
+                <button className="btn" onClick={() => playHistoryEntry(historyPreview, 0)}>Play from beginning</button>
+                <button autoFocus className="btn" onClick={() => setHistoryPreview(null)}>Cancel</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {showPlaylistModal && (
         <LoginModal
           playlists={playlistsState.items}
@@ -1590,7 +1637,7 @@ export function App() {
 
       {showSyncModal && activePlaylist && (
         <SyncModal
-          playlistId={activePlaylist.id}
+          playlist={activePlaylist}
           syncFolder={settings.syncFolder || ''}
           onClose={() => setShowSyncModal(false)}
           onSyncApplied={() => {

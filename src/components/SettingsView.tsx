@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Folder, KeyRound, Lock, Settings, ShieldAlert, Trash2, Unlock, UserPlus, Users, Wrench } from 'lucide-react';
+import { Folder, KeyRound, Lock, Settings, ShieldAlert, Sparkles, Trash2, Unlock, UserPlus, Users, Wrench } from 'lucide-react';
 import { AppSettings, EngineMode, ToolStatus, UserProfile, VideoQuality } from '../types/iptv';
 
 interface SettingsViewProps {
@@ -46,6 +46,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const [tools, setTools] = useState<ToolStatus | null>(null);
   const [saving, setSaving] = useState(false);
+  const [updatingApp, setUpdatingApp] = useState(false);
+
+  const handleRunAutoUpdate = async () => {
+    if (updatingApp) return;
+    setUpdatingApp(true);
+    try {
+      const res = await window.iptvAPI.applyUpdate();
+      alert(res?.message || 'Anubis Player updated and refreshed successfully!');
+    } catch (err: any) {
+      alert(`Auto-update: ${err?.message || err}`);
+    } finally {
+      setUpdatingApp(false);
+    }
+  };
 
   useEffect(() => {
     setMaxDl(settings.maxConcurrentDownloads);
@@ -525,6 +539,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Save API Integration Keys
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Software Auto Updates */}
+        <div className="panel">
+          <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Sparkles size={16} color="var(--accent)" />
+            Software Updates &amp; Auto-Update (تحديث البرنامج)
+          </h3>
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 14 }}>
+            Update your Anubis Player installation with the latest UI improvements, 4K library filters, and performance optimizations with a single click without uninstalling or downloading anything again.
+          </div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={updatingApp}
+              onClick={handleRunAutoUpdate}
+            >
+              <Sparkles size={14} className={updatingApp ? 'spin' : ''} />
+              {updatingApp ? 'Applying Updates...' : 'Auto Update Now (تحديث البرنامج الآن)'}
+            </button>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Anubis Player PC Edition • No reinstall needed
+            </span>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-# StreamVault IPTV Player (PC Desktop Edition)
+# Anubis Player (PC Desktop Edition)
 
 Free, open-source Windows Desktop IPTV Player built with **Electron**, **React**, **TypeScript**, `mpegts.js`, `hls.js`, and bundled **FFmpeg / FFprobe** (`ffmpeg-static` & `ffprobe-static`).
 
@@ -66,8 +66,8 @@ npm run dist
 ```
 
 Generated executables appear in `release/`:
-- `StreamVault IPTV Player Setup 1.0.0.exe` (NSIS Installer)
-- `StreamVault IPTV Player 1.0.0.exe` (Portable Single-File `.exe`)
+- `Anubis Player Setup 1.0.0.exe` (NSIS Installer)
+- `Anubis Player 1.0.0.exe` (Portable Single-File `.exe`)
 
 ---
 

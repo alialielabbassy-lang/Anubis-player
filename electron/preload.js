@@ -26,12 +26,18 @@ contextBridge.exposeInMainWorld('iptvAPI', {
   getPlaylistsState: () => ipcRenderer.invoke('playlists:getState'),
   loginXtream: (payload) => ipcRenderer.invoke('playlists:loginXtream', payload),
   addM3uPlaylist: (payload) => ipcRenderer.invoke('playlists:addM3u', payload),
+  activateKey: (payload) => ipcRenderer.invoke('playlists:activateKey', payload),
   setActivePlaylist: (id) => ipcRenderer.invoke('playlists:setActive', id),
   deletePlaylist: (id) => ipcRenderer.invoke('playlists:delete', id),
   pickM3uFile: () => ipcRenderer.invoke('playlists:pickM3uFile'),
 
   // Catalog & Metadata
   loadCatalog: (playlistId, forceRefresh) => ipcRenderer.invoke('catalog:load', playlistId, forceRefresh),
+  onCatalogRefreshed: (cb) => {
+    const handler = (_, payload) => cb(payload);
+    ipcRenderer.on('catalog:refreshed', handler);
+    return () => ipcRenderer.removeListener('catalog:refreshed', handler);
+  },
   getVodInfo: (playlistId, vodId) => ipcRenderer.invoke('catalog:vodInfo', playlistId, vodId),
   getSeriesInfo: (playlistId, seriesId) => ipcRenderer.invoke('catalog:seriesInfo', playlistId, seriesId),
   getShortEpg: (playlistId, streamId) => ipcRenderer.invoke('catalog:shortEpg', playlistId, streamId),
@@ -118,5 +124,9 @@ contextBridge.exposeInMainWorld('iptvAPI', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (partial) => ipcRenderer.invoke('settings:save', partial),
   pickDownloadDir: () => ipcRenderer.invoke('settings:pickDownloadDir'),
-  pickFfmpegFile: () => ipcRenderer.invoke('settings:pickFfmpegFile')
+  pickFfmpegFile: () => ipcRenderer.invoke('settings:pickFfmpegFile'),
+
+  // Auto Updater
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  applyUpdate: () => ipcRenderer.invoke('updater:apply')
 });

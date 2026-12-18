@@ -415,11 +415,20 @@ export interface IptvAPI {
     localFilePath?: string;
     createdAt?: number;
   }) => Promise<PlaylistsState>;
+  activateKey: (payload: {
+    id?: string;
+    name?: string;
+    serverUrl: string;
+    activationKey: string;
+    desiredUsername?: string;
+    createdAt?: number;
+  }) => Promise<PlaylistsState>;
   setActivePlaylist: (id: string) => Promise<PlaylistsState>;
   deletePlaylist: (id: string) => Promise<PlaylistsState>;
   pickM3uFile: () => Promise<string | null>;
 
   loadCatalog: (playlistId: string, forceRefresh?: boolean) => Promise<CatalogData>;
+  onCatalogRefreshed?: (cb: (payload: { playlistId: string; catalog: CatalogData }) => void) => () => void;
   getVodInfo: (playlistId: string, vodId: string | number) => Promise<VodDetailResponse | null>;
   getSeriesInfo: (playlistId: string, seriesId: string | number) => Promise<SeriesInfoResponse | null>;
   getShortEpg: (playlistId: string, streamId: string | number) => Promise<EpgListing[]>;
@@ -500,6 +509,9 @@ export interface IptvAPI {
   saveSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>;
   pickDownloadDir: () => Promise<AppSettings | null>;
   pickFfmpegFile: () => Promise<AppSettings | null>;
+
+  checkForUpdates: () => Promise<{ hasUpdate: boolean; currentVersion: string; latestVersion: string; message: string }>;
+  applyUpdate: () => Promise<{ success: boolean; message: string }>;
 }
 
 declare global {
@@ -576,6 +588,13 @@ export function parseDurationSeconds(
   return undefined;
 }
 
+export function getHistoryResumeTime(entry?: HistoryEntry): number {
+  const progress = entry?.progressSec ?? 0;
+  return Number.isFinite(progress) && progress > 0 && (!entry?.durationSec || progress < entry.durationSec)
+    ? progress
+    : 0;
+}
+
 export function formatDuration(seconds: number | null | undefined): string {
   if (!seconds || !Number.isFinite(seconds) || seconds < 0) return '0:00';
   const total = Math.floor(seconds);
@@ -611,6 +630,40 @@ export function normalizeSearchText(text: string): string {
     .replace(/ة/g, 'ه')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function normalizeSeriesSearch(text: string): string {
+  return normalizeSearchText(text).replace(/['’‘ʼ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+export function normalizeSeriesDetails(info: SeriesInfoResponse | null): SeriesInfoResponse | null {
+  if (!info?.episodes) return info;
+  const seasons = new Map<string, SeriesEpisode[]>();
+  const add = (value: unknown, groupSeason?: string) => {
+    if (!value || typeof value !== 'object' || !('id' in value) || value.id == null) return;
+    const episode = value as SeriesEpisode;
+    const season = String(groupSeason ?? episode.season ?? '1').trim() || '1';
+    const list = seasons.get(season) ?? [];
+    list.push(episode);
+    seasons.set(season, list);
+  };
+  if (Array.isArray(info.episodes)) {
+    info.episodes.forEach((episode) => add(episode));
+  } else {
+    for (const [season, group] of Object.entries(info.episodes)) {
+      if (!group || typeof group !== 'object') continue;
+      for (const episode of Object.values(group)) add(episode, season);
+    }
+  }
+  return {
+    ...info,
+    episodes: Object.fromEntries(
+      Array.from(seasons, ([season, episodes]) => [
+        season,
+        episodes.sort((a, b) => Number(a.episode_num) - Number(b.episode_num))
+      ])
+    )
+  };
 }
 
 export function isAdultCategoryName(name: string): boolean {

@@ -9,11 +9,13 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   List,
   Maximize,
   Minimize,
+  Minus,
   Moon,
   Pause,
   PictureInPicture2,
@@ -24,10 +26,12 @@ import {
   Search,
   SkipForward,
   SlidersHorizontal,
+  Square,
   Tv,
   Upload,
   Volume2,
-  VolumeX
+  VolumeX,
+  X
 } from 'lucide-react';
 import {
   AudioTrackInfo,
@@ -208,6 +212,28 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
   const [objectFit, setObjectFit] = useState<'contain' | 'cover' | 'fill'>('contain');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [uiVisible, setUiVisible] = useState(true);
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  useEffect(() => {
+    window.iptvAPI.windowIsMaximized().then(setIsMaximized).catch(() => {});
+    const unsub = window.iptvAPI.onWindowMaximizedChange(setIsMaximized);
+    return unsub;
+  }, []);
+
+  const handleToggleMaximize = useCallback(async () => {
+    try {
+      const next = await window.iptvAPI.windowMaximizeToggle();
+      setIsMaximized(next);
+    } catch {}
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    setErrorMsg(null);
+    setBuffering(true);
+    setReconnectBanner('Retrying stream...');
+    autoFallbackTriedRef.current = false;
+    setReconnectTick((t) => t + 1);
+  }, []);
 
   const isLive = target.mediaType === 'live';
   const lowerUrl = target.streamUrl.toLowerCase();
@@ -215,7 +241,7 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
   const needsTranscodeInAuto =
     engine === 'auto' &&
     (ext === 'mkv' || ext === 'avi' || ext === 'wmv' || ext === 'flv' || lowerUrl.endsWith('.mkv') || lowerUrl.endsWith('.avi'));
-  const needsQualityTranscode = quality !== 'original' && hlsLevels.length <= 1;
+  const needsQualityTranscode = quality !== 'original';
   const needsAudioTranscode = selectedAudioIndex !== null && hlsAudioTracks.length <= 1;
   const isFfmpegEngine =
     engine === 'remux' || engine === 'h264' || needsTranscodeInAuto || needsQualityTranscode || needsAudioTranscode;
@@ -1166,7 +1192,7 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
 
   const isRecording = activeRecordings.some((r) => r.url === target.streamUrl && r.status === 'downloading');
   const currentQualityLabel =
-    hlsLevels.length > 1
+    quality === 'original' && hlsLevels.length > 1
       ? activeHlsLevel === -1
         ? 'Auto'
         : hlsLevels.find((l) => l.index === activeHlsLevel)?.label || 'Auto'
@@ -1387,8 +1413,12 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
               <>
                 <div style={{ fontSize: 16, fontWeight: 700, color: '#fda4af' }}>Playback Issue</div>
                 <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 460 }}>{errorMsg}</div>
-                <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
-                  <button type="button" className="btn btn-primary" onClick={() => setEngine('h264')}>
+                <div style={{ display: 'flex', gap: 10, marginTop: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <button type="button" className="btn btn-primary" onClick={handleRetry}>
+                    <RotateCw size={14} />
+                    Retry Playback
+                  </button>
+                  <button type="button" className="btn" onClick={() => setEngine('h264')}>
                     Try FFmpeg H.264 Mode
                   </button>
                   <button type="button" className="btn" onClick={handleLaunchExternal}>
@@ -1417,8 +1447,8 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
           </div>
         )}
 
-        <div className="player-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+        <div className="player-topbar" onDoubleClick={handleToggleMaximize}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
             <button type="button" className="btn btn-sm" onClick={handleClose}>
               <ArrowLeft size={15} />
               Back
@@ -1561,6 +1591,36 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
               <ExternalLink size={14} />
               External
             </button>
+
+            <div className="player-win-controls">
+              <button
+                type="button"
+                className="win-btn"
+                aria-label="Minimize"
+                onClick={() => window.iptvAPI.windowMinimize()}
+                title="Minimize Window"
+              >
+                <Minus size={14} />
+              </button>
+              <button
+                type="button"
+                className="win-btn"
+                aria-label={isMaximized ? 'Restore' : 'Maximize'}
+                onClick={handleToggleMaximize}
+                title={isMaximized ? 'Restore Window' : 'Maximize Window'}
+              >
+                {isMaximized ? <Copy size={13} /> : <Square size={12} />}
+              </button>
+              <button
+                type="button"
+                className="win-btn close"
+                aria-label="Close"
+                onClick={handleClose}
+                title="Close Player (Esc)"
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1939,7 +1999,7 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
 
                 {showQualityMenu && (
                   <div className="quality-menu">
-                    {hlsLevels.length > 1 ? (
+                    {quality === 'original' && hlsLevels.length > 1 && (
                       <>
                         <button
                           type="button"
@@ -1961,8 +2021,8 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
                           </button>
                         ))}
                       </>
-                    ) : (
-                      QUALITY_OPTIONS.map((opt) => (
+                    )}
+                    {QUALITY_OPTIONS.filter((opt) => opt.value !== 'original' || quality !== 'original' || hlsLevels.length <= 1).map((opt) => (
                         <button
                           key={opt.value}
                           type="button"
@@ -1975,8 +2035,7 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({
                           </span>
                           {quality === opt.value && <Check size={14} />}
                         </button>
-                      ))
-                    )}
+                      ))}
                   </div>
                 )}
               </div>

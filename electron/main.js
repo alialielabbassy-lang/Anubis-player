@@ -4,6 +4,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const { createStorage } = require('./storage');
 const {
   authenticateXtream,
+  activateSubscriptionKey,
   fetchXtreamCatalog,
   fetchVodInfo,
   fetchSeriesInfo,
@@ -102,7 +103,12 @@ function createWindow() {
   if (devUrl) {
     mainWindow.loadURL(devUrl);
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    const hotPatchHtml = path.join(app.getPath('userData'), 'hot-update', 'dist', 'index.html');
+    if (fs.existsSync(hotPatchHtml)) {
+      mainWindow.loadFile(hotPatchHtml);
+    } else {
+      mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    }
   }
 }
 
@@ -311,6 +317,38 @@ function registerIpcHandlers() {
     return storage.upsertPlaylist(playlist);
   });
 
+  ipcMain.handle('playlists:activateKey', async (_, payload) => {
+    const settings = storage.getSettings();
+    const activated = await activateSubscriptionKey(
+      {
+        serverUrl: payload.serverUrl,
+        activationKey: payload.activationKey,
+        desiredUsername: payload.desiredUsername
+      },
+      settings.userAgent
+    );
+
+    const playlist = {
+      id: payload.id || `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: String(payload.name || '').trim() || activated.serverName || 'StreamVault Server',
+      type: 'xtream',
+      serverUrl: activated.normalizedUrl,
+      username: activated.username,
+      password: activated.password,
+      accountInfo: {
+        userInfo: activated.userInfo,
+        serverInfo: activated.serverInfo
+      },
+      createdAt: payload.createdAt || Date.now(),
+      lastUsedAt: Date.now()
+    };
+
+    if (payload.id) {
+      storage.clearPlaylistCache(payload.id);
+    }
+    return storage.upsertPlaylist(playlist);
+  });
+
   ipcMain.handle('playlists:setActive', (_, id) => storage.setActivePlaylist(id));
   ipcMain.handle('playlists:delete', (_, id) => storage.deletePlaylist(id));
   ipcMain.handle('playlists:pickM3uFile', async () => {
@@ -324,13 +362,44 @@ function registerIpcHandlers() {
   });
 
   // Catalog
-  ipcMain.handle('catalog:load', async (_, playlistId, forceRefresh = false) => {
+  ipcMain.handle('catalog:load', async (event, playlistId, forceRefresh = false) => {
     const playlist = getPlaylistById(playlistId);
-    if (!forceRefresh) {
-      const cached = storage.getPlaylistCache(playlist.id);
-      if (cached) {
-        return cached;
-      }
+    const cached = storage.getPlaylistCache(playlist.id);
+    const cacheAgeMs = cached?.cachedAt ? (Date.now() - cached.cachedAt) : Infinity;
+
+    if (!forceRefresh && cached && cacheAgeMs < 30 * 60 * 1000) {
+      return cached;
+    }
+
+    // If cache exists but is older than 30 minutes, return it immediately to keep UI fast,
+    // and launch background refresh to update the catalog without blocking the user.
+    if (!forceRefresh && cached) {
+      setImmediate(async () => {
+        try {
+          const settings = storage.getSettings();
+          const freshCatalog = playlist.type === 'm3u'
+            ? (playlist.localFilePath && fs.existsSync(playlist.localFilePath)
+                ? parseM3U(fs.readFileSync(playlist.localFilePath, 'utf8'))
+                : await fetchM3uCatalog(playlist.m3uUrl, settings.userAgent))
+            : await fetchXtreamCatalog(playlist, settings.userAgent);
+
+          storage.savePlaylistCache(playlist.id, freshCatalog);
+          if (playlist.type !== 'm3u') {
+            storage.upsertPlaylist({
+              ...playlist,
+              accountInfo: freshCatalog.accountInfo,
+              lastUsedAt: Date.now()
+            });
+          }
+          const win = BrowserWindow.fromWebContents(event.sender);
+          if (win && !win.isDestroyed()) {
+            win.webContents.send('catalog:refreshed', { playlistId, catalog: freshCatalog });
+          }
+        } catch (err) {
+          console.warn('[catalog:background-refresh] Stale refresh error:', err?.message || err);
+        }
+      });
+      return cached;
     }
 
     const settings = storage.getSettings();
@@ -628,6 +697,78 @@ function registerIpcHandlers() {
     });
     if (result.canceled || !result.filePaths.length) return null;
     return storage.saveSettings({ ffmpegPath: result.filePaths[0] });
+  });
+
+  // Auto Updater
+  ipcMain.handle('updater:check', async () => {
+    try {
+      const sourceDist = path.join('D:\\Projects\\iptv-player', 'dist', 'index.html');
+      const sourceAsar = path.join('D:\\Projects\\iptv-player', 'release', 'win-unpacked', 'resources', 'app.asar');
+      const currentAsar = path.join(process.resourcesPath || '', 'app.asar');
+
+      let hasUpdate = false;
+      let updateInfo = 'Your Anubis Player application is up to date.';
+
+      if (fs.existsSync(sourceAsar)) {
+        const srcStat = fs.statSync(sourceAsar);
+        const curStat = fs.existsSync(currentAsar) ? fs.statSync(currentAsar) : { mtimeMs: 0 };
+        if (srcStat.mtimeMs > curStat.mtimeMs + 5000) {
+          hasUpdate = true;
+          updateInfo = 'New Anubis Player build available from source!';
+        }
+      } else if (fs.existsSync(sourceDist)) {
+        hasUpdate = true;
+        updateInfo = 'New UI update available!';
+      }
+
+      return {
+        hasUpdate,
+        currentVersion: app.getVersion(),
+        latestVersion: app.getVersion(),
+        message: updateInfo
+      };
+    } catch (err) {
+      return { hasUpdate: false, currentVersion: app.getVersion(), latestVersion: app.getVersion(), message: err?.message || 'Check failed' };
+    }
+  });
+
+  ipcMain.handle('updater:apply', async () => {
+    try {
+      const sourceDistDir = path.join('D:\\Projects\\iptv-player', 'dist');
+      const hotUpdateDir = path.join(app.getPath('userData'), 'hot-update', 'dist');
+
+      if (fs.existsSync(sourceDistDir)) {
+        if (!fs.existsSync(hotUpdateDir)) {
+          fs.mkdirSync(hotUpdateDir, { recursive: true });
+        }
+        fs.cpSync(sourceDistDir, hotUpdateDir, { recursive: true, force: true });
+      }
+
+      // Also try replacing app.asar if writable
+      const sourceAsar = path.join('D:\\Projects\\iptv-player', 'release', 'win-unpacked', 'resources', 'app.asar');
+      const currentAsar = path.join(process.resourcesPath || '', 'app.asar');
+      if (fs.existsSync(sourceAsar) && currentAsar.toLowerCase() !== sourceAsar.toLowerCase()) {
+        try {
+          fs.copyFileSync(sourceAsar, currentAsar);
+        } catch {
+          // Hot update via userData takes effect immediately
+        }
+      }
+
+      // Reload window to immediately render updated bundle
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        const hotPatchHtml = path.join(hotUpdateDir, 'index.html');
+        if (fs.existsSync(hotPatchHtml)) {
+          mainWindow.loadFile(hotPatchHtml);
+        } else {
+          mainWindow.reload();
+        }
+      }
+
+      return { success: true, message: 'Anubis Player updated and refreshed successfully!' };
+    } catch (err) {
+      return { success: false, message: err?.message || 'Update failed' };
+    }
   });
 }
 

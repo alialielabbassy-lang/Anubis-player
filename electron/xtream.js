@@ -476,10 +476,80 @@ function buildStreamUrl(playlist, mediaType, item, liveFormat = 'ts') {
   return '';
 }
 
+async function activateSubscriptionKey({ serverUrl, activationKey, desiredUsername = '' }, userAgent) {
+  const normalizedUrl = normalizeServerUrl(serverUrl);
+  const cleanKey = String(activationKey || '').trim();
+  if (!cleanKey) {
+    throw new Error('Activation Key is required.');
+  }
+
+  const endpoint = `${normalizedUrl}/api/activate-key`;
+  const client = endpoint.startsWith('https:') ? https : http;
+  const payload = JSON.stringify({
+    activationKey: cleanKey,
+    desiredUsername: String(desiredUsername || '').trim()
+  });
+
+  const data = await new Promise((resolve, reject) => {
+    const req = client.request(
+      endpoint,
+      {
+        method: 'POST',
+        timeout: 20000,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          'User-Agent': userAgent || 'StreamVault-PC/1.0'
+        }
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let parsed = {};
+          try {
+            parsed = raw ? JSON.parse(raw) : {};
+          } catch {
+            // ignore JSON parse failure on error page
+          }
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            return reject(new Error(parsed.error || `Activation failed (HTTP ${res.statusCode})`));
+          }
+          resolve(parsed);
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error('Activation request timed out')));
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+
+  if (!data?.username || !data?.password) {
+    throw new Error('Server did not return subscriber credentials.');
+  }
+
+  const auth = await authenticateXtream(
+    { serverUrl: data.serverUrl || normalizedUrl, username: data.username, password: data.password },
+    userAgent
+  );
+
+  return {
+    serverName: data.serverName || 'StreamVault Server',
+    normalizedUrl: auth.normalizedUrl,
+    username: data.username,
+    password: data.password,
+    userInfo: auth.userInfo,
+    serverInfo: auth.serverInfo
+  };
+}
+
 module.exports = {
   normalizeServerUrl,
   requestUrl,
   authenticateXtream,
+  activateSubscriptionKey,
   fetchXtreamCatalog,
   fetchVodInfo,
   fetchSeriesInfo,

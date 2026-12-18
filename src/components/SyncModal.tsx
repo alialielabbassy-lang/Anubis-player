@@ -15,10 +15,10 @@ import {
   Upload,
   X
 } from 'lucide-react';
-import { AppSettings, CompanionStatus } from '../types/iptv';
+import { AppSettings, CompanionStatus, Playlist } from '../types/iptv';
 
 interface SyncModalProps {
-  playlistId: string;
+  playlist: Playlist;
   syncFolder: string;
   onClose: () => void;
   onSyncApplied: () => void;
@@ -28,7 +28,7 @@ interface SyncModalProps {
 }
 
 export const SyncModal: React.FC<SyncModalProps> = ({
-  playlistId,
+  playlist,
   syncFolder,
   onClose,
   onSyncApplied,
@@ -36,6 +36,14 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   onSettingsUpdated,
   onNotify
 }) => {
+  const playlistId = playlist.id;
+  const [setupQr, setSetupQr] = useState('');
+  const playlistConfig = playlist.type === 'xtream' && playlist.serverUrl && playlist.username && playlist.password
+    ? { type: 'xtream', name: playlist.name, serverUrl: playlist.serverUrl, username: playlist.username, password: playlist.password }
+    : playlist.type === 'm3u' && playlist.m3uUrl && (playlist.m3uUrl.startsWith('https://') || playlist.m3uUrl.startsWith('http://'))
+      ? { type: 'm3u', name: playlist.name, m3uUrl: playlist.m3uUrl }
+      : null;
+  const setupJson = playlistConfig ? JSON.stringify(playlistConfig) : '';
   const [status, setStatus] = useState<CompanionStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState('');
@@ -167,13 +175,52 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         </div>
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {setupJson && (
+            <section className="panel">
+              <h3>Transfer this playlist to Anubis Player</h3>
+              <p>On your phone, open Playlists → Add → Sync JSON. Paste this setup or import a picture of its QR code.</p>
+              <p>The setup contains your playlist login. Share it only with your own devices.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-sm" onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(setupJson);
+                    onNotify('Playlist setup copied', 'success');
+                  } catch {
+                    onNotify('Could not copy playlist setup', 'error');
+                  }
+                }}>
+                  <Copy size={14} /> Copy Playlist Setup
+                </button>
+                <button type="button" className="btn btn-sm" onClick={async () => {
+                  if (setupQr) {
+                    setSetupQr('');
+                    return;
+                  }
+                  try {
+                    setSetupQr(await QRCode.toDataURL(setupJson, { width: 320, margin: 3 }));
+                  } catch {
+                    onNotify('Could not make a QR code. Use Copy Playlist Setup.', 'error');
+                  }
+                }}>
+                  <QrCode size={14} /> {setupQr ? 'Hide Playlist QR' : 'Show Playlist QR'}
+                </button>
+              </div>
+              {setupQr && (
+                <div style={{ marginTop: 12 }}>
+                  <img width={220} height={220} src={setupQr} alt="Playlist setup QR code" />
+                  <div><a className="btn btn-sm" href={setupQr} download="streamvault-playlist-setup.png">Save QR image</a></div>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* 1. Local Companion Server + QR Code */}
           <div className="panel" style={{ marginBottom: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <h3 style={{ marginBottom: 4 }}>1. Phone & Smart TV Web Companion (Same Wi-Fi)</h3>
                 <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                  Scan the QR code with your phone or open on your TV browser to browse synced Favorites, install as a Web App (PWA), or use PC Remote Control.
+                  Open this QR in a browser on the same Wi-Fi for Favorites and PC Remote Control. To add a playlist in the native app, use Transfer this playlist above.
                 </div>
               </div>
               <button

@@ -1,6 +1,6 @@
 {
-  "name": "streamvault-iptv-player",
-  "productName": "StreamVault IPTV Player",
+  "name": "anubis-player",
+  "productName": "Anubis Player",
   "version": "1.0.0",
   "description": "PC Desktop IPTV Player with Xtream Codes & M3U login, Smart Playback (MPEG-TS, HLS, FFmpeg Remux/H.264, Quality Selector), Multi-Profile Cloud Sync, Phone/TV Companion, and Built-in Download Manager",
   "author": "StreamVault Contributors",
@@ -28,7 +28,7 @@
   },
   "build": {
     "appId": "com.streamvault.iptvplayer",
-    "productName": "StreamVault IPTV Player",
+    "productName": "Anubis Player",
     "directories": {
       "output": "release"
     },

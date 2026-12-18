@@ -7,7 +7,7 @@ interface FavoritesViewProps {
   onPlayChannel: (ch: LiveStream) => void;
   onPlayMovie: (movie: VodItem) => void;
   onDownloadMovie: (movie: VodItem) => void;
-  onOpenSeriesTab: () => void;
+  onOpenSeries: (series: SeriesItem) => void;
   onOpenSyncModal: () => void;
   onRemoveFavorite: (mediaType: 'live' | 'vod' | 'series', item: unknown) => void;
   onReorderFavorites?: (mediaType: 'live' | 'vod' | 'series', orderedList: unknown[]) => void;
@@ -18,7 +18,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
   onPlayChannel,
   onPlayMovie,
   onDownloadMovie,
-  onOpenSeriesTab,
+  onOpenSeries,
   onOpenSyncModal,
   onRemoveFavorite,
   onReorderFavorites
@@ -199,7 +199,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                     setOverIdx(null);
                   }}
                   className={`poster-card ${dragIdx === idx ? 'dnd-dragging' : ''} ${overIdx === idx && dragIdx !== idx ? 'dnd-over' : ''}`}
-                  onClick={onOpenSeriesTab}
+                  onClick={() => onOpenSeries(s)}
                 >
                   <div className="poster-thumb">
                     {s.cover ? <img src={s.cover} alt={s.name} /> : <Clapperboard size={36} />}

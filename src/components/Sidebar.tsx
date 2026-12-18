@@ -1,8 +1,5 @@
 import React from 'react';
 import {
-  Tv,
-  Film,
-  Clapperboard,
   Download,
   Heart,
   Home,
@@ -16,9 +13,6 @@ interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   counts: {
-    live: number;
-    vod: number;
-    series: number;
     activeDownloads: number;
     favorites: number;
     history: number;
@@ -34,9 +28,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, counts
     accentBadge?: boolean;
   }> = [
     { id: 'home', label: 'Home', icon: <Home size={17} /> },
-    { id: 'live', label: 'Live TV', icon: <Tv size={17} />, badge: counts.live },
-    { id: 'vod', label: 'Movies', icon: <Film size={17} />, badge: counts.vod },
-    { id: 'series', label: 'Series', icon: <Clapperboard size={17} />, badge: counts.series },
     {
       id: 'downloads',
       label: 'Downloads',
@@ -50,7 +41,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, counts
 
   return (
     <aside className="sidebar">
-      <div className="nav-section-label">Watch & Download</div>
+      <div className="nav-section-label">Library Tools</div>
       {navItems.map((item) => (
         <button
           key={item.id}

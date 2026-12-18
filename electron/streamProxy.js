@@ -167,7 +167,10 @@ function createStreamProxy({ getSettings }) {
             return;
           }
 
-          const outHeaders = {};
+          const outHeaders = {
+            'access-control-allow-origin': '*',
+            'access-control-expose-headers': '*'
+          };
           for (const key of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
             if (upstreamRes.headers[key]) {
               outHeaders[key] = upstreamRes.headers[key];
@@ -180,7 +183,17 @@ function createStreamProxy({ getSettings }) {
             }
           }
 
-          res.writeHead(upstreamRes.statusCode || 200, outHeaders);
+          outHeaders['accept-ranges'] = 'bytes';
+          let statusCode = upstreamRes.statusCode || 200;
+          if (statusCode === 200 && outHeaders['content-range']) {
+            if (req.headers.range) {
+              statusCode = 206;
+            } else {
+              delete outHeaders['content-range'];
+            }
+          }
+
+          res.writeHead(statusCode, outHeaders);
           if (req.method === 'HEAD') {
             upstreamRes.resume();
             res.end();
@@ -242,9 +255,7 @@ function createStreamProxy({ getSettings }) {
     const args = ['-hide_banner', '-loglevel', 'warning'];
     if (isHttp) {
       args.push('-user_agent', ua);
-      if (isLive) {
-        args.push('-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5');
-      }
+      args.push('-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5');
     }
     if (startSec > 0 && !isLive) {
       args.push('-ss', String(startSec));
@@ -315,7 +326,8 @@ function createStreamProxy({ getSettings }) {
         activeFfmpegProc = null;
       }
       if (!headersSent && !res.headersSent) {
-        res.writeHead(500, { 'Content-Type': 'text/plain' });
+        const is401 = stderrBuf.includes('401') || stderrBuf.toLowerCase().includes('unauthorized');
+        res.writeHead(is401 ? 401 : 500, { 'Content-Type': 'text/plain' });
         res.end(`FFmpeg exited (${code}): ${stderrBuf}`);
       } else if (!res.writableEnded) {
         res.end();

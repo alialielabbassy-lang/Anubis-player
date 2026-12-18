@@ -67,7 +67,7 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
 }) => {
   const [selectedCat, setSelectedCat] = useState<string>('ALL');
   const [catFilter, setCatFilter] = useState('');
-  const [sortBy, setSortBy] = useState<'default' | 'name' | 'rating' | 'recent'>('default');
+  const [sortBy, setSortBy] = useState<'default' | 'name' | 'rating' | 'recent'>('recent');
   const [yearFilter, setYearFilter] = useState<string>('ALL');
   const [minRating, setMinRating] = useState<number>(0);
   const [visibleCount, setVisibleCount] = useState(60);
@@ -106,6 +106,27 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
     return map;
   }, [movies]);
 
+  const catNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of categories) {
+      map.set(String(c.category_id), c.category_name);
+    }
+    return map;
+  }, [categories]);
+
+  const category4k = useMemo(
+    () => categories.find((c) => /4k|uhd/i.test(c.category_name)),
+    [categories]
+  );
+  const category2026 = useMemo(
+    () => categories.filter((c) => /2026/i.test(c.category_name)),
+    [categories]
+  );
+  const categoryBoxOffice = useMemo(
+    () => categories.find((c) => /box office|بوكس/i.test(c.category_name)),
+    [categories]
+  );
+
   const availableYears = useMemo(() => {
     const set = new Set<string>();
     for (const m of movies) {
@@ -134,7 +155,12 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
       if (selectedCat !== 'ALL' && selectedCat !== 'FAV' && cid !== selectedCat) return false;
       if (yearFilter !== 'ALL' && extractYearFromTitle(m.name) !== yearFilter) return false;
       if (minRating > 0 && Number(m.rating || 0) < minRating) return false;
-      if (q && !normalizeSearchText(m.name).includes(q)) return false;
+      if (q) {
+        const catName = catNameById.get(cid) || '';
+        const matchName = normalizeSearchText(m.name).includes(q);
+        const matchCat = normalizeSearchText(catName).includes(q);
+        if (!matchName && !matchCat) return false;
+      }
       return true;
     });
 
@@ -324,12 +350,62 @@ export const MoviesView: React.FC<MoviesViewProps> = ({
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'default' | 'name' | 'rating' | 'recent')}
             >
-              <option value="default">Sort: Default</option>
               <option value="recent">Sort: Recently Added</option>
+              <option value="default">Sort: Default</option>
               <option value="rating">Sort: Highest Rated</option>
               <option value="name">Sort: A to Z</option>
             </select>
           </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 0 10px 0' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${selectedCat === 'ALL' && sortBy === 'recent' ? 'btn-primary' : ''}`}
+            onClick={() => {
+              setSelectedCat('ALL');
+              setSortBy('recent');
+              setYearFilter('ALL');
+            }}
+          >
+            🔥 Recently Added
+          </button>
+          {category4k && (
+            <button
+              type="button"
+              className={`btn btn-sm ${selectedCat === String(category4k.category_id) ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setSelectedCat(String(category4k.category_id));
+                setYearFilter('ALL');
+              }}
+            >
+              💎 4K Ultra HD ({countsByCat.get(String(category4k.category_id)) || 0})
+            </button>
+          )}
+          {category2026.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-sm ${category2026.some((c) => selectedCat === String(c.category_id)) ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setSelectedCat(String(category2026[0].category_id));
+                setYearFilter('ALL');
+              }}
+            >
+              ✨ 2026 Cinema ({category2026.reduce((acc, c) => acc + (countsByCat.get(String(c.category_id)) || 0), 0)})
+            </button>
+          )}
+          {categoryBoxOffice && (
+            <button
+              type="button"
+              className={`btn btn-sm ${selectedCat === String(categoryBoxOffice.category_id) ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setSelectedCat(String(categoryBoxOffice.category_id));
+                setYearFilter('ALL');
+              }}
+            >
+              🍿 Box Office
+            </button>
+          )}
         </div>
 
         <div className="scroll-area">

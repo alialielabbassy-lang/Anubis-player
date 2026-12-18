@@ -24,8 +24,12 @@ import {
   TmdbDetails,
   buildClientStreamUrl,
   extractYearFromTitle,
+  formatDuration,
+  getHistoryResumeTime,
   isAdultCategoryName,
-  normalizeSearchText
+  normalizeSearchText,
+  normalizeSeriesDetails,
+  normalizeSeriesSearch
 } from '../types/iptv';
 
 function extractYoutubeId(raw?: string): string {
@@ -49,19 +53,21 @@ interface SeriesViewProps {
   autoHideAdultCategories: boolean;
   hasTmdbKey?: boolean;
   initialSeries?: SeriesItem | null;
+  initialEpisodeId?: string;
   onConsumeInitialSeries?: () => void;
   onToggleHideCategory: (categoryId: string, categoryName: string) => void;
   onPlayEpisode: (
     series: SeriesItem,
     seasonKey: string,
     episode: SeriesEpisode,
-    orderedQueue?: Array<{ seasonKey: string; ep: SeriesEpisode }>
+    orderedQueue?: Array<{ seasonKey: string; ep: SeriesEpisode }>,
+    offlineTask?: DownloadTask,
+    startAtSec?: number
   ) => void;
   onDownloadEpisode: (series: SeriesItem, seasonKey: string, episode: SeriesEpisode) => void;
   onDownloadSeason: (series: SeriesItem, seasonKey: string, episodes: SeriesEpisode[]) => void;
   onToggleFavorite: (series: SeriesItem) => void;
   onToggleEpisodeWatched: (series: SeriesItem, seasonKey: string, episode: SeriesEpisode) => void;
-  onPlayOffline: (task: DownloadTask) => void;
 }
 
 export const SeriesView: React.FC<SeriesViewProps> = ({
@@ -77,6 +83,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   autoHideAdultCategories,
   hasTmdbKey = false,
   initialSeries = null,
+  initialEpisodeId,
   onConsumeInitialSeries,
   onToggleHideCategory,
   onPlayEpisode,
@@ -84,26 +91,36 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   onDownloadSeason,
   onToggleFavorite,
   onToggleEpisodeWatched,
-  onPlayOffline
 }) => {
   const [selectedCat, setSelectedCat] = useState<string>('ALL');
   const [catFilter, setCatFilter] = useState('');
+  const [sortBy, setSortBy] = useState<'default' | 'name' | 'rating' | 'recent'>('recent');
   const [yearFilter, setYearFilter] = useState<string>('ALL');
   const [visibleCount, setVisibleCount] = useState(60);
+  const isSearching = Boolean(normalizeSeriesSearch(searchQuery));
+
+  useEffect(() => {
+    if (isSearching) {
+      setSelectedCat('ALL');
+      setYearFilter('ALL');
+    }
+  }, [isSearching]);
 
   const [selectedSeries, setSelectedSeries] = useState<SeriesItem | null>(null);
   const [seriesInfo, setSeriesInfo] = useState<SeriesInfoResponse | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(false);
   const [activeSeason, setActiveSeason] = useState<string>('');
+  const [episodeToReveal, setEpisodeToReveal] = useState<string>();
   const [tmdbDetails, setTmdbDetails] = useState<TmdbDetails | null>(null);
   const [showTrailer, setShowTrailer] = useState(false);
 
   useEffect(() => {
     if (initialSeries) {
-      setSelectedSeries(initialSeries);
+      setSelectedSeries({ ...initialSeries });
+      setEpisodeToReveal(initialEpisodeId);
       onConsumeInitialSeries?.();
     }
-  }, [initialSeries, onConsumeInitialSeries]);
+  }, [initialSeries, initialEpisodeId, onConsumeInitialSeries]);
 
   const restrictedCategoryIds = useMemo(() => {
     const set = new Set<string>();
@@ -126,6 +143,14 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     return map;
   }, [seriesList]);
 
+  const catNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of categories) {
+      map.set(String(c.category_id), c.category_name);
+    }
+    return map;
+  }, [categories]);
+
   const availableYears = useMemo(() => {
     const set = new Set<string>();
     for (const s of seriesList) {
@@ -145,31 +170,49 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
   }, [categories, catFilter, restrictedCategoryIds]);
 
   const filteredSeries = useMemo(() => {
-    const q = normalizeSearchText(searchQuery);
-    return seriesList.filter((s) => {
+    const q = normalizeSeriesSearch(searchQuery);
+    const list = seriesList.filter((s) => {
       const cid = String(s.category_id || '');
       if (restrictedCategoryIds.has(cid)) return false;
       if (!parentalUnlocked && autoHideAdultCategories && isAdultCategoryName(s.name)) return false;
       if (selectedCat === 'FAV' && !favoriteIds.has(String(s.series_id))) return false;
       if (selectedCat !== 'ALL' && selectedCat !== 'FAV' && cid !== selectedCat) return false;
       if (yearFilter !== 'ALL' && extractYearFromTitle(s.name, s.releaseDate) !== yearFilter) return false;
-      if (q && !normalizeSearchText(s.name).includes(q)) return false;
+      if (q) {
+        const catName = catNameById.get(cid) || '';
+        const matchName = normalizeSeriesSearch(s.name).includes(q);
+        const matchCat = normalizeSeriesSearch(catName).includes(q);
+        if (!matchName && !matchCat) return false;
+      }
       return true;
     });
+
+    if (sortBy === 'name') {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    if (sortBy === 'rating') {
+      return [...list].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
+    }
+    if (sortBy === 'recent') {
+      return [...list].sort((a, b) => Number(b.last_modified || 0) - Number(a.last_modified || 0));
+    }
+    return list;
   }, [
     seriesList,
     selectedCat,
     favoriteIds,
     searchQuery,
+    sortBy,
     yearFilter,
     restrictedCategoryIds,
     parentalUnlocked,
-    autoHideAdultCategories
+    autoHideAdultCategories,
+    catNameById
   ]);
 
   useEffect(() => {
     setVisibleCount(60);
-  }, [selectedCat, searchQuery, yearFilter, playlist.id]);
+  }, [selectedCat, searchQuery, sortBy, yearFilter, playlist.id]);
 
   useEffect(() => {
     if (!selectedSeries || playlist.type !== 'xtream') {
@@ -198,11 +241,15 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
 
     window.iptvAPI
       .getSeriesInfo(playlist.id, selectedSeries.series_id)
-      .then((info) => {
+      .then((rawInfo) => {
         if (cancelled) return;
+        const info = normalizeSeriesDetails(rawInfo);
         setSeriesInfo(info);
         const seasonKeys = Object.keys(info?.episodes || {}).sort((a, b) => Number(a) - Number(b));
-        setActiveSeason(seasonKeys[0] || '');
+        const matchingSeason = episodeToReveal && seasonKeys.find((season) =>
+          info?.episodes?.[season]?.some((episode) => String(episode.id) === episodeToReveal)
+        );
+        setActiveSeason(matchingSeason || seasonKeys[0] || '');
       })
       .catch(() => {
         if (!cancelled) setSeriesInfo(null);
@@ -213,7 +260,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedSeries, playlist.id, playlist.type]);
+  }, [selectedSeries, episodeToReveal, playlist.id, playlist.type]);
 
   const seasonKeys = useMemo(() => {
     if (!seriesInfo?.episodes) return [];
@@ -252,7 +299,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
         <div className="category-search">
           <input
             type="text"
-            placeholder="Filter genres..."
+            placeholder="Search categories…"
             value={catFilter}
             onChange={(e) => setCatFilter(e.target.value)}
           />
@@ -315,8 +362,8 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
             </div>
           </div>
 
-          {availableYears.length > 0 && (
-            <div className="view-actions">
+          <div className="view-actions">
+            {availableYears.length > 0 && (
               <select
                 className="select-input"
                 style={{ width: 'auto', minWidth: 110 }}
@@ -330,8 +377,19 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                   </option>
                 ))}
               </select>
-            </div>
-          )}
+            )}
+            <select
+              className="select-input"
+              style={{ width: 'auto', minWidth: 145 }}
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'default' | 'name' | 'rating' | 'recent')}
+            >
+              <option value="recent">Sort: Recently Updated</option>
+              <option value="default">Sort: Default</option>
+              <option value="rating">Sort: Highest Rated</option>
+              <option value="name">Sort: A to Z</option>
+            </select>
+          </div>
         </div>
 
         <div className="scroll-area">
@@ -351,7 +409,10 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                       key={`${idStr}-${idx}`}
                       className="poster-card"
                       tabIndex={0}
-                      onClick={() => setSelectedSeries(series)}
+                      onClick={() => {
+                        setEpisodeToReveal(undefined);
+                        setSelectedSeries(series);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') setSelectedSeries(series);
                       }}
@@ -433,7 +494,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
       </div>
 
       {selectedSeries && (
-        <div className="modal-backdrop" onClick={() => setSelectedSeries(null)}>
+        <div className="modal-backdrop" onClick={() => { setEpisodeToReveal(undefined); setSelectedSeries(null); }}>
           <div className="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -615,6 +676,7 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                   <div className="episode-list">
                     {currentEpisodes.map((ep) => {
                       const hist = historyByKey.get(`series:${ep.id}`);
+                      const resumeAt = getHistoryResumeTime(hist);
                       const epLabel = `S${String(activeSeason).padStart(2, '0')}E${String(ep.episode_num).padStart(2, '0')}`;
                       const epUrl = buildClientStreamUrl(playlist, 'series', ep);
                       const offlineTask = findOfflineFile(`${selectedSeries.name} ${epLabel} ${ep.title || ''}`, epUrl);
@@ -624,7 +686,9 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                           : 0;
 
                       return (
-                        <div key={String(ep.id)} className="episode-row">
+                        <div key={String(ep.id)} className="episode-row" ref={String(ep.id) === episodeToReveal ? (row) => {
+                          row?.scrollIntoView({ block: 'nearest' });
+                        } : undefined}>
                           <div style={{ minWidth: 38, fontWeight: 700, color: 'var(--accent)', fontSize: 13 }}>
                             E{String(ep.episode_num).padStart(2, '0')}
                           </div>
@@ -662,13 +726,22 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                               <CheckCircle2 size={14} />
                             </button>
 
-                            {offlineTask && (
+                            {resumeAt > 0 && (
+                              <button type="button" className="btn btn-sm btn-primary" onClick={() => {
+                                onPlayEpisode(selectedSeries, activeSeason, ep, orderedQueue, offlineTask, resumeAt);
+                                setSelectedSeries(null);
+                              }}>
+                                Resume at {formatDuration(resumeAt)}
+                              </button>
+                            )}
+
+                            {offlineTask && resumeAt === 0 && (
                               <button
                                 type="button"
                                 className="btn btn-sm"
                                 style={{ background: 'rgba(16,185,129,0.2)', borderColor: 'rgba(16,185,129,0.45)', color: '#6ee7b7' }}
                                 onClick={() => {
-                                  onPlayOffline(offlineTask);
+                                  onPlayEpisode(selectedSeries, activeSeason, ep, orderedQueue, offlineTask);
                                   setSelectedSeries(null);
                                 }}
                               >
@@ -681,12 +754,12 @@ export const SeriesView: React.FC<SeriesViewProps> = ({
                               type="button"
                               className="btn btn-sm btn-primary"
                               onClick={() => {
-                                onPlayEpisode(selectedSeries, activeSeason, ep, orderedQueue);
+                                onPlayEpisode(selectedSeries, activeSeason, ep, orderedQueue, resumeAt > 0 ? offlineTask : undefined);
                                 setSelectedSeries(null);
                               }}
                             >
                               <Play size={13} fill="currentColor" />
-                              Play
+                              {resumeAt > 0 ? 'Play from beginning' : 'Play'}
                             </button>
                             <button
                               type="button"

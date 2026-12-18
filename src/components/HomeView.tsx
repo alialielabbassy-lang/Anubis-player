@@ -243,7 +243,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       ) : (
         <div className="home-hero" style={{ minHeight: 200 }}>
           <div className="home-hero-content">
-            <h1 className="home-hero-title">Welcome to StreamVault</h1>
+            <h1 className="home-hero-title">Welcome to Anubis Player</h1>
             <p className="home-hero-sub">
               Your Live TV, Movies, Series, DVR recordings, and multi-device favorites are ready.
             </p>
