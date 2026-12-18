@@ -32,7 +32,7 @@ function tmdbRequest(apiPath, apiKeyOrToken) {
 
     const headers = {
       'Accept': 'application/json',
-      'User-Agent': 'StreamVault-IPTV-Player'
+      'User-Agent': 'Anubis-Player'
     };
     if (isBearer) {
       headers.Authorization = `Bearer ${cred}`;

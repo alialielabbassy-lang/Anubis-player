@@ -43,8 +43,8 @@ Free, open-source Windows Desktop IPTV Player built with **Electron**, **React**
 ### Install & Run
 
 ```powershell
-git clone https://github.com/YOUR_USERNAME/streamvault-iptv-player.git
-cd streamvault-iptv-player
+git clone https://github.com/alialielabbassy-lang/Anubis-player.git
+cd Anubis-player
 npm install
 npm start
 ```
@@ -66,25 +66,19 @@ npm run dist
 ```
 
 Generated executables appear in `release/`:
-- `Anubis Player Setup 1.0.0.exe` (NSIS Installer)
-- `Anubis Player 1.0.0.exe` (Portable Single-File `.exe`)
+- `Anubis Player Setup 1.0.1.exe` (NSIS Installer)
+- `Anubis Player 1.0.1.exe` (Portable Single-File `.exe`)
 
 ---
 
 ## Publishing to GitHub (Free)
 
-This repository includes `.gitignore`, an MIT `LICENSE`, and a GitHub Actions workflow (`.github/workflows/ci-and-release.yml`) that runs tests on every push and automatically builds & attaches the Windows Setup and Portable `.exe` binaries when you push a version tag.
+This repository includes `.gitignore`, an MIT `LICENSE`, and a GitHub Actions workflow (`.github/workflows/ci-and-release.yml`) that runs tests on every push and automatically builds and attaches the Windows Setup and Portable `.exe` binaries when you push a version tag.
 
-1. Create an empty public (or private) repository on GitHub (for example `streamvault-iptv-player`).
-2. Connect your local repository and push `main`:
+The public repository is [Anubis-player](https://github.com/alialielabbassy-lang/Anubis-player). To publish a GitHub Release with downloadable `.exe` installers built automatically in the cloud:
    ```powershell
-   git remote add origin https://github.com/YOUR_USERNAME/streamvault-iptv-player.git
-   git push -u origin main
-   ```
-3. To publish a free GitHub Release with downloadable `.exe` installers built automatically in the cloud:
-   ```powershell
-   git tag v1.0.0
-   git push origin v1.0.0
+   git tag v1.0.1
+   git push origin v1.0.1
    ```
 
 ---

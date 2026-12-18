@@ -31,7 +31,7 @@ const { normalizeSearchText, isAdultCategoryName } = require('../electron/textUt
 const { SYNC_FILENAME, syncPlaylistWithCloud } = require('../electron/cloudSync');
 
 async function runTests() {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'streamvault-test-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anubis-player-test-'));
   const downloadDir = path.join(tmpDir, 'downloads');
   const dataDir = path.join(tmpDir, 'data');
 
@@ -210,24 +210,24 @@ async function runTests() {
     // Test Xtream auth + catalog + EPG
     const authRes = await authenticateXtream(
       { serverUrl: mockBase, username: 'alice', password: 'secret' },
-      'StreamVaultTest/1.0'
+      'AnubisPlayerTest/1.0'
     );
     assert.strictEqual(authRes.userInfo.status, 'Active');
-    assert.strictEqual(seenUserAgent, 'StreamVaultTest/1.0');
+    assert.strictEqual(seenUserAgent, 'AnubisPlayerTest/1.0');
 
     await assert.rejects(
-      () => authenticateXtream({ serverUrl: mockBase, username: 'alice', password: 'wrong' }, 'StreamVaultTest/1.0'),
+      () => authenticateXtream({ serverUrl: mockBase, username: 'alice', password: 'wrong' }, 'AnubisPlayerTest/1.0'),
       /Authentication failed/
     );
 
     const catalog = await fetchXtreamCatalog(
       { serverUrl: mockBase, username: 'alice', password: 'secret' },
-      'StreamVaultTest/1.0'
+      'AnubisPlayerTest/1.0'
     );
     assert.strictEqual(catalog.liveStreams.length, 1);
     assert.strictEqual(catalog.vodStreams.length, 1);
 
-    const epg = await fetchShortEpg({ serverUrl: mockBase, username: 'alice', password: 'secret' }, 10, 'StreamVaultTest/1.0');
+    const epg = await fetchShortEpg({ serverUrl: mockBase, username: 'alice', password: 'secret' }, 10, 'AnubisPlayerTest/1.0');
     assert.strictEqual(epg[0].title, 'Match Night');
 
     // Test streamProxy
@@ -411,7 +411,7 @@ async function runTests() {
     const homeRes = await fetch(`${cBase}/`);
     assert.strictEqual(homeRes.status, 200);
     const homeHtml = await homeRes.text();
-    assert(homeHtml.includes('StreamVault'));
+    assert(homeHtml.includes('Anubis Player'));
 
     const lockedRes = await fetch(`${cBase}/api/state`);
     assert.strictEqual(lockedRes.status, 401);

@@ -499,7 +499,7 @@ async function activateSubscriptionKey({ serverUrl, activationKey, desiredUserna
         headers: {
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(payload),
-          'User-Agent': userAgent || 'StreamVault-PC/1.0'
+          'User-Agent': userAgent || 'Anubis-Player/1.0'
         }
       },
       (res) => {
@@ -536,7 +536,7 @@ async function activateSubscriptionKey({ serverUrl, activationKey, desiredUserna
   );
 
   return {
-    serverName: data.serverName || 'StreamVault Server',
+    serverName: data.serverName || 'Anubis Player Server',
     normalizedUrl: auth.normalizedUrl,
     username: data.username,
     password: data.password,

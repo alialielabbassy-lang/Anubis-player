@@ -324,7 +324,7 @@ function createDownloadManager({ storage, onUpdate }) {
       const client = posterUrl.startsWith('https:') ? https : http;
       const req = client.request(
         posterUrl,
-        { method: 'GET', headers: { 'User-Agent': settings.userAgent || 'StreamVault-IPTV' }, rejectUnauthorized: false, timeout: 10000 },
+        { method: 'GET', headers: { 'User-Agent': settings.userAgent || 'Anubis-Player' }, rejectUnauthorized: false, timeout: 10000 },
         (res) => {
           if (res.statusCode < 200 || res.statusCode >= 300) {
             res.resume();

@@ -10,7 +10,7 @@ function githubRequest(method, apiPath, token, bodyObj = null) {
 
     const payload = bodyObj ? JSON.stringify(bodyObj) : null;
     const headers = {
-      'User-Agent': 'StreamVault-IPTV-Player',
+      'User-Agent': 'Anubis-Player',
       'Accept': 'application/vnd.github+json',
       'Authorization': `Bearer ${cleanToken}`
     };
@@ -104,7 +104,7 @@ async function syncPlaylistWithCloud(storage, playlistId, requestFn = githubRequ
   };
 
   const body = {
-    description: 'StreamVault IPTV Favorites & Watch Progress Sync',
+    description: 'Anubis Player IPTV Favorites & Watch Progress Sync',
     files: {
       [SYNC_FILENAME]: {
         content: JSON.stringify(store, null, 2)

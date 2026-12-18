@@ -188,10 +188,10 @@ function launchExternalPlayer(playerType, streamUrl, title, userAgent, customFfm
 
   if (playerType === 'vlc' && tools.vlcPath) {
     binPath = tools.vlcPath;
-    args = [`--http-user-agent=${userAgent}`, `--meta-title=${title || 'StreamVault'}`, streamUrl];
+    args = [`--http-user-agent=${userAgent}`, `--meta-title=${title || 'Anubis Player'}`, streamUrl];
   } else if (tools.ffplayPath) {
     binPath = tools.ffplayPath;
-    args = ['-window_title', title || 'StreamVault Player'];
+    args = ['-window_title', title || 'Anubis Player'];
     if (/^https?:/i.test(streamUrl)) {
       args.push('-user_agent', userAgent);
     }

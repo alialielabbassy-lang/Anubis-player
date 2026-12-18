@@ -203,8 +203,8 @@ function createCompanionServer({ storage, getProxyPort, onFavoritesChanged, onHi
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
       res.end(
         JSON.stringify({
-          name: 'StreamVault IPTV Companion',
-          short_name: 'StreamVault',
+          name: 'Anubis Player Companion',
+          short_name: 'Anubis',
           start_url: '/',
           display: 'standalone',
           background_color: '#080b12',
@@ -523,7 +523,7 @@ const COMPANION_HTML = `<!doctype html>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <title>StreamVault — Phone & TV Companion</title>
+  <title>Anubis Player — Phone & TV Companion</title>
   <style>
     :root { --bg:#080b12; --card:#141b2b; --accent:#22d3ee; --text:#f1f5f9; --muted:#94a3b8; --danger:#f43f5e; --indigo:#6366f1; }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -567,7 +567,7 @@ const COMPANION_HTML = `<!doctype html>
 <body>
   <header>
     <div>
-      <div class="brand">StreamVault</div>
+      <div class="brand">Anubis Player</div>
       <div id="pl-name" style="font-size:11.5px;color:var(--muted);">Synced with PC</div>
     </div>
     <a id="m3u-dl" href="/favorites.m3u" style="color:var(--accent);font-size:12.5px;font-weight:700;text-decoration:none;">Favorites.m3u</a>

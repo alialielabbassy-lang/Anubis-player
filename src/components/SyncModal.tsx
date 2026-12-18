@@ -208,7 +208,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
               {setupQr && (
                 <div style={{ marginTop: 12 }}>
                   <img width={220} height={220} src={setupQr} alt="Playlist setup QR code" />
-                  <div><a className="btn btn-sm" href={setupQr} download="streamvault-playlist-setup.png">Save QR image</a></div>
+                  <div><a className="btn btn-sm" href={setupQr} download="anubis-player-playlist-setup.png">Save QR image</a></div>
                 </div>
               )}
             </section>

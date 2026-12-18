@@ -69,6 +69,23 @@ function resolveDefaultDownloadDir() {
   return path.join(app.getPath('downloads'), 'IPTV-Downloads');
 }
 
+function migrateLegacyUserData() {
+  const activeDir = app.getPath('userData');
+  const legacyDirs = [
+    path.join(app.getPath('appData'), 'StreamVault IPTV Player'),
+    path.join(app.getPath('appData'), 'streamvault-iptv-player')
+  ];
+
+  for (const legacyDir of legacyDirs) {
+    if (path.resolve(legacyDir).toLowerCase() === path.resolve(activeDir).toLowerCase()) continue;
+    if (!fs.existsSync(legacyDir)) continue;
+
+    fs.mkdirSync(activeDir, { recursive: true });
+    fs.cpSync(legacyDir, activeDir, { recursive: true, force: false, errorOnExist: false });
+    break;
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1380,
@@ -330,7 +347,7 @@ function registerIpcHandlers() {
 
     const playlist = {
       id: payload.id || `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: String(payload.name || '').trim() || activated.serverName || 'StreamVault Server',
+      name: String(payload.name || '').trim() || activated.serverName || 'Anubis Player Server',
       type: 'xtream',
       serverUrl: activated.normalizedUrl,
       username: activated.username,
@@ -773,6 +790,7 @@ function registerIpcHandlers() {
 }
 
 app.whenReady().then(async () => {
+  migrateLegacyUserData();
   storage = createStorage(path.join(app.getPath('userData'), 'streamvault-data'), resolveDefaultDownloadDir());
   streamProxy = createStreamProxy({ getSettings: () => storage.getSettings() });
   await streamProxy.start();

@@ -17,7 +17,7 @@ function httpGetBuffer(urlStr, headers = {}, redirectsLeft = 4, method = 'GET', 
     const client = parsed.protocol === 'https:' ? https : http;
     const payload = bodyObj ? JSON.stringify(bodyObj) : null;
     const reqHeaders = {
-      'User-Agent': headers['User-Agent'] || 'StreamVault-IPTV/1.0',
+      'User-Agent': headers['User-Agent'] || 'Anubis-Player/1.0',
       'Accept': headers.Accept || '*/*',
       ...headers
     };
@@ -124,7 +124,7 @@ async function searchOnlineSubtitles({ title, lang = 'all', apiKey = '' } = {}, 
       )}${year ? `&year=${year}` : ''}&languages=${encodeURIComponent(langsParam)}`;
       const buf = await fetchFn(url, {
         'Api-Key': cleanKey,
-        'User-Agent': 'StreamVaultIPTV v1.0',
+        'User-Agent': 'AnubisPlayer v1.0',
         'Accept': 'application/json'
       });
       const data = JSON.parse(buf.toString('utf8'));
@@ -230,7 +230,7 @@ async function downloadOnlineSubtitle({ item, downloadDir, apiKey = '' }, fetchF
       'https://api.opensubtitles.com/api/v1/download',
       {
         'Api-Key': String(apiKey).trim(),
-        'User-Agent': 'StreamVaultIPTV v1.0',
+        'User-Agent': 'AnubisPlayer v1.0',
         'Accept': 'application/json'
       },
       3,
