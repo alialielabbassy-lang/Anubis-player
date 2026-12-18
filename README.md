@@ -73,13 +73,17 @@ Generated executables appear in `release/`:
 
 ## Publishing to GitHub (Free)
 
-This repository includes `.gitignore`, an MIT `LICENSE`, and a GitHub Actions workflow (`.github/workflows/ci-and-release.yml`) that runs tests on every push and automatically builds and attaches the Windows Setup and Portable `.exe` binaries when you push a version tag.
+This repository includes `.gitignore`, an MIT `LICENSE`, and a GitHub Actions workflow (`.github/workflows/ci-and-release.yml`) that runs tests on every push. It builds signed Windows installers for a version tag after trusted code-signing secrets are configured.
 
 The public repository is [Anubis-player](https://github.com/alialielabbassy-lang/Anubis-player). To publish a GitHub Release with downloadable `.exe` installers built automatically in the cloud:
    ```powershell
-   git tag v1.0.1
-   git push origin v1.0.1
+   git tag v1.0.2
+   git push origin v1.0.2
    ```
+
+### Smart App Control / Windows code signing
+
+Windows releases must be signed with a publicly trusted code-signing certificate. Store the PFX certificate as a base64-encoded GitHub Actions secret named `WIN_CSC_LINK`, and its password as `WIN_CSC_KEY_PASSWORD`. Add both under **Settings → Secrets and variables → Actions**. Never commit the certificate or send its private key in chat. After configuring the secrets, publish the next version tag to build signed installers.
 
 ---
 

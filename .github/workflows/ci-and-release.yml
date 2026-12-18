@@ -49,8 +49,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Require trusted Windows code-signing certificate
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)) {
+            throw 'Add the trusted signing certificate as the WIN_CSC_LINK GitHub Actions secret before publishing a Windows release.'
+          }
+
       - name: Build Windows Setup & Portable executables
         run: npm run dist -- --publish never
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
