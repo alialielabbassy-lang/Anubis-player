@@ -1,7 +1,7 @@
 {
   "name": "anubis-player",
   "productName": "Anubis Player",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "PC Desktop IPTV Player with Xtream Codes & M3U login, Smart Playback (MPEG-TS, HLS, FFmpeg Remux/H.264, Quality Selector), Multi-Profile Cloud Sync, Phone/TV Companion, and Built-in Download Manager",
   "author": "Anubis Player Contributors",
   "license": "MIT",
@@ -35,8 +35,12 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/ffprobe-static/bin/darwin/**",
+      "!node_modules/ffprobe-static/bin/linux/**",
+      "!node_modules/ffprobe-static/bin/win32/ia32/**"
     ],
+    "electronLanguages": ["en-US", "ar"],
     "win": {
       "target": [
         "nsis",

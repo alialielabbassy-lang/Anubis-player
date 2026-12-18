@@ -66,8 +66,8 @@ npm run dist
 ```
 
 Generated executables appear in `release/`:
-- `Anubis Player Setup 1.0.1.exe` (NSIS Installer)
-- `Anubis Player 1.0.1.exe` (Portable Single-File `.exe`)
+- `Anubis Player Setup 1.0.2.exe` (NSIS Installer)
+- `Anubis Player 1.0.2.exe` (Portable Single-File `.exe`)
 
 ---
 
